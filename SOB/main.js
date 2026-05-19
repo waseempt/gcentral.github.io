@@ -1,75 +1,125 @@
-import { stations , lines } from './data.js';
+import { stations, lines } from './data.js';
 
-//Data
-const rulesBtnMenu = document.querySelector('#rulesbtnm');
-const rulesDivMenu = document.querySelector('#rulesdivm');
-const rulesDivGame = document.querySelector('#rulesdivg');
+// DOM Elements
+const elements = {
+    rulesBtnMenu: document.querySelector('#rulesbtnm'),
+    rulesDivMenu: document.querySelector('#rulesdivm'),
+    rulesDivGame: document.querySelector('#rulesdivg'),
+    startBtn: document.querySelector('#startbtn'),
+    menuDiv: document.querySelector('#menudiv'),
+    gameDiv: document.querySelector('#gamediv'),
+    gameplayDiv: document.querySelector('#gameplaydiv'),
+    gameCanvas: document.querySelector('#mapcanvas'),
+    grid: document.querySelector('#mapgrid'),
+    cardCount: document.querySelector('#cardcount'),
+    cardImg: document.querySelector('#cardimg'),
+    cardBack: document.querySelector('#cardback'),
+    playerName: document.querySelector('#playername'),
+    nameField: document.querySelector('#namefield'),
+    timer: document.querySelector('#timer'),
+    roundText: document.querySelector('#roundtext'),
+    railwayProgress: document.querySelector('#railwayprogress'),
+    railwayScore: document.querySelector('#railwayscore'),
+    errorMessage: document.querySelector('#errormessage'),
+    rightPanel: document.querySelector('#rightpanel'),
+    leftPanel: document.querySelector('#leftpanel'),
+    liveScoreTable: document.querySelector('#livescoretable'),
+    highScoresTableM: document.querySelector('#highscoresm'),
+    tryAgainBtn: document.querySelector('#tryagainbtn'),
+    backHomeBtn: document.querySelector('#backbtn'),
+    skipRoundBtn: document.querySelector('#skiproundbtn')
+};
 
-rulesBtnMenu.addEventListener('click', () => {
-    rulesDivMenu.classList.toggle('hidden');
-});
+const ctx = elements.gameCanvas.getContext('2d');
 
-const startBtn = document.querySelector('#startbtn');
-const menuDiv = document.querySelector('#menudiv');
-const gameDiv = document.querySelector('#gamediv');
-const gameplayDiv = document.querySelector('#gameplaydiv');
-const gameCanvas = document.querySelector('#mapcanvas');
-const ctx = gameCanvas.getContext('2d');
-const grid = document.querySelector('#mapgrid');
-const cardCount = document.querySelector('#cardcount');
-const cardImg = document.querySelector('#cardimg');
-const cardBack = document.querySelector('#cardback');
-const playerName = document.querySelector('#playername');
-const nameField = document.querySelector('#namefield');
-const timer = document.querySelector('#timer');
-const roundText = document.querySelector('#roundtext');
-const railwayProgress = document.querySelector('#railwayprogress');
-const railwayScore = document.querySelector('#railwayscore');
-const errorMessage = document.querySelector('#errormessage');
-const rightPanel = document.querySelector('#rightpanel');
-const leftPanel = document.querySelector('#leftpanel');
-const liveScoreTable =  document.querySelector('#livescoretable');
-const highScoresTableM = document.querySelector('#highscoresm');
-const tryAgainBtn = document.querySelector('#tryagainbtn');
-const backHomeBtn = document.querySelector('#backbtn')
+// Game State
+let gameState = {
+    gameOver: false,
+    currentCard: null,
+    cardCount: 0,
+    cards: [],
+    cardIndex: 0,
+    lineIDs: [0, 1, 2, 3],
+    currentLine: null,
+    currentLineID: null,
+    crossedCells: [],
+    roundCount: 0,
+    endpoint1: null,
+    endpoint2: null,
+    allowedToDraw: false,
+    segments: [],
+    railwayCounter: 0,
+    scores: [],
+    finalScore: 0,
+    highScores: [],
+    junctions: [],
+    time: 0,
+    selectedStation: null
+};
 
+const RAILWAY_STATION_SCALE = [0, 1, 2, 4, 6, 8, 11, 14, 17, 21, 25];
 
-let gameover = false;
+// Helper Functions
+const formatTime = (seconds) => {
+    const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
+    const secs = String(seconds % 60).padStart(2, '0');
+    return `${mins}:${secs}`;
+};
 
-let currentCard = null;
-let cardcount = 0;
-let cards = ['a', 'b', 'c', 'd', 'j', 'a', 'b', 'c', 'd', 'j'];
-let cardIndex = 0;
+const getStationById = (id) => stations.find(s => s.id === parseInt(id));
+const getStationAt = (x, y) => stations.find(s => s.x === x && s.y === y);
 
-let lineIndex = 0;
-let lineIDs = [0,1,2,3];
-let currentLineID = lineIDs[lineIndex];
-let currentLine = lines.find(l => l.id === currentLineID);
+const createTableCell = (content, { isBold = false, className = '', style = {} } = {}) => {
+    const cell = document.createElement('td');
+    cell.innerText = content;
+    if (isBold) cell.style.fontWeight = 'bold';
+    if (className) cell.classList.add(className);
+    Object.assign(cell.style, style);
+    return cell;
+};
 
-let crossedCells = [];
+const createTableRow = (cells) => {
+    const row = document.createElement('tr');
+    cells.forEach(cell => row.appendChild(cell));
+    return row;
+};
 
-let roundcount = 0;
-
-let endpoint1 = null;
-let endpoint2 = null;
-let allowedToDraw = false;
-
-let segments =[];
-const railwayStationScale = [ 0, 1, 2, 4, 6, 8, 11, 14, 17, 21, 25];
-let railwayCounter = 0;
-let scores = [];
-let finalScore = 0;
-let highScores = [];
-
-let junctions = [];
-for (let i = 0; i < stations.length; i++){
-    junctions.push({id: stations[i].id, count: 0});
+// Initializers
+function initJunctions() {
+    gameState.junctions = stations.map(s => ({ id: s.id, count: 0 }));
 }
 
-let time = 0;
+function resetGameState() {
+    gameState = {
+        ...gameState,
+        gameOver: false,
+        currentCard: null,
+        cardCount: 0,
+        cardIndex: 0,
+        crossedCells: [],
+        roundCount: 0,
+        lineIDs: [0, 1, 2, 3],
+        endpoint1: null,
+        endpoint2: null,
+        allowedToDraw: false,
+        segments: [],
+        railwayCounter: 0,
+        scores: [],
+        finalScore: 0,
+        highScores: [],
+        time: 0,
+        selectedStation: null
+    };
+    initJunctions();
+    elements.railwayProgress.value = 0;
+    elements.railwayScore.innerText = '0 Points';
+    elements.cardImg.src = `media/drawcard.png`;
+    ctx.clearRect(0, 0, elements.gameCanvas.width, elements.gameCanvas.height);
+}
 
-//Renders invisible grid 
+// Renders invisible grid 
 function renderGrid() {
+    elements.grid.innerHTML = '';
     for (let y = 0; y < 10; y++) {
         const row = document.createElement('tr');
         for (let x = 0; x < 10; x++) {
@@ -78,344 +128,286 @@ function renderGrid() {
             cell.classList.add('grid-cell');
             cell.dataset.x = x;
             cell.dataset.y = y;
-            cell.dataset.station = false;
-            const station = stations.find(s => s.x === x && s.y === y);
+            
+            const station = getStationAt(x, y);
             if (station) {
-                cell.dataset.station = true;
+                cell.dataset.station = 'true';
                 cell.dataset.train = station.train;
                 cell.dataset.type = station.type;
                 cell.dataset.id = station.id;
+            } else {
+                cell.dataset.station = 'false';
             }
             row.appendChild(cell);
         }
-        grid.appendChild(row);
+        elements.grid.appendChild(row);
     }
 }
 
-//Renders High Scores table on menu screen
+// Renders High Scores table on menu screen
 function renderHScoresTable() {
-    if(localStorage.length > 0){
-        for (let i = 0; i < localStorage.length; i++){
-            let LSkey = localStorage.key(i);
-
-            if (!LSkey.startsWith('gcentral:SOB:'))
-                continue;
-
-            let LSdata = JSON.parse(localStorage.getItem(LSkey));
-            highScores.push(LSdata);
-
-        }
-
-        if (highScores.length === 0)
-            return;
-
-        highScores.sort((a,b) => b.highscore - a.highscore);
-
-        const hsheader = document.createElement('tr');
-        const hsrank = document.createElement('td');
-        hsrank.innerText = "Rank";
-        hsrank.style.fontWeight = "bold";
-
-        const hsname = document.createElement('td');
-        hsname.innerText = "Player Name";
-        hsname.style.fontWeight = "bold";
-
-        const hstime = document.createElement('td');
-        hstime.innerText = "Time";
-        hstime.style.fontWeight = "bold";
-
-        const hsscore = document.createElement('td');
-        hsscore.innerText = "Highest Score";
-        hsscore.style.fontWeight = "bold";
-
-        hsheader.appendChild(hsrank);
-        hsheader.appendChild(hsname);
-        hsheader.appendChild(hstime);
-        hsheader.appendChild(hsscore);
-
-        highScoresTableM.appendChild(hsheader);
-
-        for (let i = 0; i < highScores.length; i++) {
-            const s = highScores[i];
-            const tableRow = document.createElement('tr');
-            const trank = document.createElement('td');
-            const tname = document.createElement('td');
-            const ttime = document.createElement('td');
-            const tscore = document.createElement('td');
-
-
-            trank.innerText = i+1;
-            tname.innerText = s.name;
-            tscore.innerText = s.highscore;
-            ttime.innerText = `${String(Math.floor(s.time / 60)).padStart(2, '0')}:${String(s.time % 60).padStart(2, '0')}`;
-
-            tableRow.appendChild(trank);
-            tableRow.appendChild(tname);
-            tableRow.appendChild(ttime);
-            tableRow.appendChild(tscore);
-
-            highScoresTableM.appendChild(tableRow);
+    elements.highScoresTableM.innerHTML = '';
+    const scores = [];
+    
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key.startsWith('gcentral:SOB:')) {
+            scores.push(JSON.parse(localStorage.getItem(key)));
         }
     }
+
+    if (scores.length === 0) return;
+
+    scores.sort((a, b) => b.highscore - a.highscore);
+    gameState.highScores = scores;
+
+    const header = createTableRow([
+        createTableCell("Rank", { isBold: true }),
+        createTableCell("Player Name", { isBold: true }),
+        createTableCell("Time", { isBold: true }),
+        createTableCell("Highest Score", { isBold: true })
+    ]);
+    elements.highScoresTableM.appendChild(header);
+
+    scores.forEach((s, i) => {
+        const row = createTableRow([
+            createTableCell(i + 1),
+            createTableCell(s.name),
+            createTableCell(formatTime(s.time)),
+            createTableCell(s.highscore)
+        ]);
+        elements.highScoresTableM.appendChild(row);
+    });
 }
 
-
-//Renders live scoring table on game screen
+// Renders live scoring table on game screen
 function renderScoreTable() {
-    liveScoreTable.innerHTML = '';
-    for(let tround = 0; tround < scores.length; tround++){
-        let trow = document.createElement('tr');
-        let troundNum = document.createElement('td');
-        let tscore = document.createElement('td');
-        tscore.innerText = scores[tround];
-        tscore.classList.add('tablescore');
-
-        troundNum.innerText = `Round ${tround + 1}`;
-        troundNum.classList.add('tableround');
-
-        trow.appendChild(troundNum);
-        trow.appendChild(tscore);
-        liveScoreTable.appendChild(trow);
-        console.log(`row ${tround + 1} rendered`);
-    }
+    elements.liveScoreTable.innerHTML = '';
+    gameState.scores.forEach((score, index) => {
+        const row = createTableRow([
+            createTableCell(`Round ${index + 1}`, { className: 'tableround' }),
+            createTableCell(score, { className: 'tablescore' })
+        ]);
+        elements.liveScoreTable.appendChild(row);
+    });
 }
 
-//initialize
+// Initialize
+initJunctions();
 renderGrid();
 renderHScoresTable();
 
-//Start button hides the menu and shows the game screen
-startBtn.addEventListener('click', () => {
-    menuDiv.classList.add('hidden');
-    gameDiv.classList.remove('hidden');
-    gameplayDiv.classList.remove('hidden');
-    rulesDivGame.classList.remove('hidden');
-    gameplayDiv.classList.add('flexrow');
-    gameDiv.classList.add('flexcol');
+// Event Listeners
+elements.rulesBtnMenu.addEventListener('click', () => {
+    elements.rulesDivMenu.classList.toggle('hidden');
+});
+
+elements.startBtn.addEventListener('click', () => {
+    elements.menuDiv.classList.add('hidden');
+    elements.gameDiv.classList.remove('hidden');
+    elements.gameplayDiv.classList.remove('hidden');
+    elements.rulesDivGame.classList.remove('hidden');
+    elements.gameplayDiv.classList.add('flexrow');
+    elements.gameDiv.classList.add('flexcol');
+    
     setInterval(() => {
-        if (!gameover){
-            time++;
-            timer.innerText = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
+        if (!gameState.gameOver) {
+            gameState.time++;
+            elements.timer.innerText = formatTime(gameState.time);
         }
     }, 1000);
     startGame();
 });
 
-//Back button reloads to go back home
-backHomeBtn.addEventListener('click', () => {
+elements.backHomeBtn.addEventListener('click', () => {
     location.reload();
 });
 
-//Try again button restarts game with same username
-tryAgainBtn.addEventListener('click', () => {
-    ctx.clearRect(0,0,2000,2000);
-    gameover = false;
-    currentCard = null;
-    cardIndex = 0;
-    crossedCells = []
-    roundcount = 0;
-    lineIDs = [0,1,2,3];
-    endpoint1 = null;
-    endpoint2 = null;
-    allowedToDraw = false;
-    segments = [];
-    railwayCounter = 0;
-    railwayProgress.value = 0;
-    railwayScore.innerText = '0 Points'
-    scores = [];
-    finalScore = 0;
-    highScores = 0;
-    cardImg.src = `media/drawcard.png`;
-
-    junctions = [];
-    for (let i = 0; i < stations.length; i++){
-        junctions.push({id: stations[i].id, count: 0});
-    }
-
+elements.tryAgainBtn.addEventListener('click', () => {
+    resetGameState();
     renderScoreTable();
-
-    time = 0;
-    selectedStation = null;
-
     startGame();
 });
 
-//Display name, or Player 1 if no name is entered
-function startGame() {
-    playerName.innerText = nameField.value || "Player 1";
+elements.cardBack.addEventListener('click', () => {
+    if (!gameState.gameOver) drawCard();
+});
 
+elements.skipRoundBtn.addEventListener('click', () => {
+    if (gameState.gameOver) return;
+    
+    calculateScoreForRound();
+    if (gameState.roundCount === 4) {
+        calculateFinalScore();
+    } else {
+        newRound();
+        elements.cardImg.src = `media/drawcard.png`;
+        elements.cardCount.innerText = `0/8`;
+    }
+});
+
+// Game Logic
+function startGame() {
+    elements.playerName.innerText = elements.nameField.value || "Player 1";
     newRound();
 }
 
-//Called every new round, restacks the cards, random new line, selects starting station.
 function newRound() {
-    roundcount++;
-    segments.push([]);
-    cardcount = 0;
-    if (roundcount > 1){
-        cardcount++;
-    }
-    cards = ['a', 'b', 'c', 'd', 'j', 'a', 'b', 'c', 'd', 'j'];
+    gameState.roundCount++;
+    gameState.segments.push([]);
+    gameState.cardCount = 0;
+    gameState.cards = ['a', 'b', 'c', 'd', 'j', 'a', 'b', 'c', 'd', 'j'];
 
-    selectedStation = null;
-    let selectedCell = document.querySelector('.selected-station');
-    selectedCell?.classList.remove('selected-station');
+    gameState.selectedStation = null;
+    document.querySelector('.selected-station')?.classList.remove('selected-station');
 
+    const lineIndex = Math.floor(Math.random() * gameState.lineIDs.length);
+    gameState.currentLineID = gameState.lineIDs[lineIndex];
+    gameState.lineIDs.splice(lineIndex, 1);
+    gameState.currentLine = lines.find(l => l.id === gameState.currentLineID);
 
-    lineIndex = Math.floor(Math.random() * lineIDs.length);
-    currentLineID = lineIDs[lineIndex];
-    lineIDs.splice(lineIndex, 1);
-    currentLine = lines.find(l => l.id === currentLineID);
-    rightPanel.style.backgroundColor = currentLine.color;
-    leftPanel.style.backgroundColor = currentLine.color;
-    endpoint1 = stations.find(s => s.id === currentLine.start);
-    junctions.find(s => s.id == endpoint1.id).count += 1;
-    endpoint2 = null;
-    roundText.innerText = `Round ${roundcount}: ${currentLine.name}`;
+    elements.rightPanel.style.backgroundColor = gameState.currentLine.color;
+    elements.leftPanel.style.backgroundColor = gameState.currentLine.color;
+    
+    gameState.endpoint1 = stations.find(s => s.id === gameState.currentLine.start);
+    gameState.junctions.find(s => s.id === gameState.endpoint1.id).count += 1;
+    gameState.endpoint2 = null;
+    elements.roundText.innerText = `Round ${gameState.roundCount}: ${gameState.currentLine.name}`;
 
-    selectedStation = endpoint1;
-    selectedCell = document.querySelector(`#cell-${selectedStation.x}-${selectedStation.y}`);
-    selectedCell.classList.add('selected-station');
+    gameState.selectedStation = gameState.endpoint1;
+    const selectedCell = document.querySelector(`#cell-${gameState.selectedStation.x}-${gameState.selectedStation.y}`);
+    if (selectedCell) selectedCell.classList.add('selected-station');
 }
 
-//Allows user to draw on canvas after calling, removes drawn card from deck
 function drawCard() {
-    cardcount++;
-    if (cardcount >8) {
+    if (gameState.cardCount >= 8) {
         calculateScoreForRound();
-        if (roundcount === 4) {
+        if (gameState.roundCount === 4) {
             calculateFinalScore();
             return;
         }
         newRound();
     }
-    allowedToDraw = true;
-    cardIndex = Math.floor(Math.random() * cards.length);
-    cardImg.src = `media/card${cards[cardIndex]}.png`;
-    cardCount.innerText = `${cardcount}/8`;
-    currentCard = cards[cardIndex];
-    cards.splice(cardIndex, 1);
-    console.log(`Drew card: ${currentCard} cardcount: ${cardcount}`);
-    console.log(cards);
+    
+    gameState.allowedToDraw = true;
+    gameState.cardIndex = Math.floor(Math.random() * gameState.cards.length);
+    const cardType = gameState.cards[gameState.cardIndex];
+    
+    gameState.cardCount++;
+    elements.cardImg.src = `media/card${cardType}.png`;
+    elements.cardCount.innerText = `${gameState.cardCount}/8`;
+    gameState.currentCard = cardType;
+    gameState.cards.splice(gameState.cardIndex, 1);
 }
 
-//Event listener on the back of card deck
-cardBack.addEventListener('click', () => {
-    if (gameover)
-        return;
-    drawCard();
-});
-
-let selectedStation = null;
-
-//Main event listener on the grid, responsible for handling any type of click on the grid and drawing on the canvas.
-grid.addEventListener('click', (e) => {
-    if (gameover)
-        return;
+elements.grid.addEventListener('click', (e) => {
+    if (gameState.gameOver) return;
     
     const cell = e.target;
-    errorMessage.innerHTML = '';
-    if (cell.dataset.station === 'false') {
-        selectedStation = null;
-        const selectedCell = document.querySelector('.selected-station');
-        selectedCell?.classList.remove('selected-station');
-        return;
-    }
-    if (currentCard === null || allowedToDraw === false) {
-        errorMessage.innerHTML = "Please draw a new card first!";
-        return;
-    }
-    if ((endpoint1.id === parseInt(cell.dataset.id) || (endpoint2 && endpoint2.id === parseInt(cell.dataset.id)))) {
-        const prevSelectedCell = document.querySelector('.selected-station');
-        prevSelectedCell?.classList.remove('selected-station');
+    elements.errorMessage.innerHTML = '';
 
-        selectedStation = stations.find(s => s.id === parseInt(cell.dataset.id));
+    if (cell.dataset.station === 'false') {
+        gameState.selectedStation = null;
+        document.querySelector('.selected-station')?.classList.remove('selected-station');
+        return;
+    }
+
+    if (gameState.currentCard === null || !gameState.allowedToDraw) {
+        elements.errorMessage.innerHTML = "Please draw a new card first!";
+        return;
+    }
+
+    const clickedStation = getStationById(cell.dataset.id);
+
+    if (gameState.endpoint1.id === clickedStation.id || (gameState.endpoint2 && gameState.endpoint2.id === clickedStation.id)) {
+        document.querySelector('.selected-station')?.classList.remove('selected-station');
+        gameState.selectedStation = clickedStation;
         cell.classList.add('selected-station');
         return;
     }
-    if ((currentCard === cell.dataset.type.toLowerCase() || currentCard === 'j'|| cell.dataset.type === '?') && validMove(selectedStation, stations.find(s => s.id === parseInt(cell.dataset.id)))) {
 
-        const station1 = selectedStation;
-        const station2 = stations.find(s => s.id === parseInt(cell.dataset.id));
-        ctx.strokeStyle = currentLine.color;
+    if ((gameState.currentCard === clickedStation.type.toLowerCase() || gameState.currentCard === 'j' || clickedStation.type === '?') && 
+        validMove(gameState.selectedStation, clickedStation)) {
+
+        const s1 = gameState.selectedStation;
+        const s2 = clickedStation;
+
+        ctx.strokeStyle = gameState.currentLine.color;
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
         ctx.globalAlpha = 0.8;
         ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.moveTo(station1.x * 78 + 39, station1.y * 78 + 39);
-        ctx.lineTo(station2.x * 78 + 39, station2.y * 78 + 39);
+        ctx.moveTo(s1.x * 78 + 39, s1.y * 78 + 39);
+        ctx.lineTo(s2.x * 78 + 39, s2.y * 78 + 39);
         ctx.stroke();
 
-        updateCrossedCells(station1, station2);
+        updateCrossedCells(s1, s2);
+        gameState.junctions.find(s => s.id === s2.id).count += 1;
+        gameState.segments[gameState.roundCount - 1].push({ lineID: gameState.currentLineID, from: s1, to: s2 });
 
-        junctions.find(s => s.id == station2.id).count += 1;
-
-        segments[roundcount - 1].push({lineID: currentLineID, from: station1, to: station2});
-        console.log(segments);
-
-        if (roundcount === 4 && cardCount.innerText === '8/8') {
-            calculateScoreForRound();
-            calculateFinalScore();
+        if (s2.train) {
+            gameState.railwayCounter++;
+            const score = RAILWAY_STATION_SCALE[Math.min(gameState.railwayCounter, RAILWAY_STATION_SCALE.length - 1)];
+            elements.railwayProgress.value = score;
+            elements.railwayScore.innerText = `${score} Points`;
         }
 
-        if (station2.train) {
-            railwayCounter++;
-            railwayProgress.value = railwayStationScale[railwayCounter];
-            railwayScore.innerText = `${railwayStationScale[railwayCounter]} Points`;
-            console.log(`Touched railway station! Total touched: ${railwayCounter}`);
-        }
-
-        if ((endpoint1 === selectedStation && endpoint2 === null) || endpoint2 && endpoint2 === selectedStation) {
-            endpoint2 = station2;
-            console.log(`Endpoint2 set to station ID: ${station2.id}`);
+        if (s1 === gameState.endpoint1 && gameState.endpoint2 === null || gameState.endpoint2 === s1) {
+            gameState.endpoint2 = s2;
         } else {
-            endpoint1 = station2;
-            console.log(`Endpoint1 set to station ID: ${station2.id}`);
+            gameState.endpoint1 = s2;
         }
 
-        selectedStation = null;
-        const selectedCell = document.querySelector('.selected-station');
-        selectedCell?.classList.remove('selected-station');
-        allowedToDraw = false;
-        console.log('selectedStation reset to null');
+        gameState.selectedStation = null;
+        document.querySelector('.selected-station')?.classList.remove('selected-station');
+        gameState.allowedToDraw = false;
+
+        if (gameState.cardCount === 8) {
+            calculateScoreForRound();
+            if (gameState.roundCount === 4) {
+                calculateFinalScore();
+            } else {
+                newRound();
+                elements.cardImg.src = `media/drawcard.png`;
+                elements.cardCount.innerText = `0/8`;
+            }
+        }
     }
 });
 
-//Checks if a move is valid according to rules stated.
-function validMove(station1, station2) {
-    if (segments[roundcount - 1].find(s => s.from.id === station2.id || s.to.id === station2.id)) {
-        errorMessage.innerHTML = "You have already connected to this station in this round!";
+function validMove(s1, s2) {
+    const roundSegments = gameState.segments[gameState.roundCount - 1];
+    if (roundSegments.find(s => s.from.id === s2.id || s.to.id === s2.id)) {
+        elements.errorMessage.innerHTML = "You have already connected to this station in this round!";
         return false;
     }
 
-    const sameSegment = segments.find(l => l.find(seg => (seg.from.id === station1.id && seg.to.id === station2.id) || (seg.from.id === station2.id && seg.to.id === station1.id)));
-    if (sameSegment) {
-        errorMessage.innerHTML = "These two stations are already connected!";
+    const alreadyConnected = gameState.segments.some(round => 
+        round.some(seg => (seg.from.id === s1.id && seg.to.id === s2.id) || (seg.from.id === s2.id && seg.to.id === s1.id))
+    );
+    
+    if (alreadyConnected) {
+        elements.errorMessage.innerHTML = "These two stations are already connected!";
         return false;
     }
-    const dx = Math.abs(station1.x - station2.x);
-    const dy = Math.abs(station1.y - station2.y);
 
-    return (dx === dy || dx === 0 || dy === 0) && (dx > 0 || dy > 0) && canBeDrawn(station1, station2);
+    const dx = Math.abs(s1.x - s2.x);
+    const dy = Math.abs(s1.y - s2.y);
+
+    return (dx === dy || dx === 0 || dy === 0) && (dx > 0 || dy > 0) && canBeDrawn(s1, s2);
 }
 
-//Checks if any cells in the path requested is crossed
-function canBeDrawn(station1, station2) {
-    const x1 = station1.x;
-    const y1 = station1.y;
-    const x2 = station2.x;
-    const y2 = station2.y;
-    const dx = Math.sign(x2 - x1);
-    const dy = Math.sign(y2 - y1);
+function canBeDrawn(s1, s2) {
+    const dx = Math.sign(s2.x - s1.x);
+    const dy = Math.sign(s2.y - s1.y);
 
-    let x = x1 + dx;
-    let y = y1 + dy;
+    let x = s1.x + dx;
+    let y = s1.y + dy;
 
-    while (x !== x2 || y !== y2) {
-        const station = stations.find(s => s.x === x && s.y === y);
-        if (station || crossedCells.includes(`cell-${x}-${y}`)) {
-            errorMessage.innerHTML = "You cannot draw through another station or previously crossed cell!";
+    while (x !== s2.x || y !== s2.y) {
+        if (getStationAt(x, y) || gameState.crossedCells.includes(`cell-${x}-${y}`)) {
+            elements.errorMessage.innerHTML = "You cannot draw through another station or previously crossed cell!";
             return false;
         }
         x += dx;
@@ -424,163 +416,104 @@ function canBeDrawn(station1, station2) {
     return true;
 }
 
-//Calculates total score for this round, adds to scores array
 function calculateScoreForRound() {
-    const lineSegments = segments[roundcount - 1];
-    if (lineSegments.length == 0){
-        scores.push(0);
-        console.log('score calculated as 0');
+    const lineSegments = gameState.segments[gameState.roundCount - 1];
+    if (lineSegments.length === 0) {
+        gameState.scores.push(0);
         renderScoreTable();
         return;
     }
-    let districts = [];
-    let districtsForAllStations = [lineSegments[0].from.district];
+
+    const districts = new Set();
+    const uniqueStations = new Set();
     let PD = 0;
 
-    lineSegments.forEach(segment => {
-        if (!districts.includes(segment.from.district)) {
-            districts.push(segment.from.district);
-        }
-        if (!districts.includes(segment.to.district)) {
-            districts.push(segment.to.district);
-        }
-        districtsForAllStations.push(segment.to.district);
-        if (segment.from.district !== segment.to.district) {
-            PD++;
-        }
+    lineSegments.forEach(seg => {
+        districts.add(seg.from.district);
+        districts.add(seg.to.district);
+        uniqueStations.add(seg.from.id);
+        uniqueStations.add(seg.to.id);
+        if (seg.from.district !== seg.to.district) PD++;
     });
 
-    const PK = districts.length;
-    let max = 0;
-    let PM = districts.forEach(d => districtsForAllStations.filter(x => x === d).length > max ? districtsForAllStations.filter(x => x === d).length : max);
-    PM = max;
+    const PK = districts.size;
+    
+    // PM = Number of stations it touches in the district where it has the most stations
+    const stationCountsPerDistrict = {};
+    uniqueStations.forEach(stationId => {
+        const station = getStationById(stationId);
+        const district = station.district;
+        stationCountsPerDistrict[district] = (stationCountsPerDistrict[district] || 0) + 1;
+    });
 
-    scores.push((PK * PM) + PD);
-    console.log('score calculated');
+    const maxPM = Math.max(...Object.values(stationCountsPerDistrict));
+
+    gameState.scores.push((PK * maxPM) + PD);
     renderScoreTable();
 }
 
-//Only called once all rounds are done, finds final score and displays it
 function calculateFinalScore() {
-    gameover = true;
+    gameState.gameOver = true;
 
-    const railwayScore = railwayCounter == 0? railwayStationScale[0] : (railwayCounter > railwayStationScale.length - 1 ? railwayStationScale[railwayStationScale.length - 1] : railwayStationScale[railwayCounter]) ;
-    const roundScores = scores.reduce((a, b) => a + b, 0);
+    const railwayScoreValue = RAILWAY_STATION_SCALE[Math.min(gameState.railwayCounter, RAILWAY_STATION_SCALE.length - 1)];
+    const roundScoresTotal = gameState.scores.reduce((a, b) => a + b, 0);
 
-    const J2 = junctions.filter(s => s.count == 2).length;
-    const J3 = junctions.filter(s => s.count == 3).length;
-    const J4 = junctions.filter(s => s.count == 4).length;
+    const counts = { 2: 0, 3: 0, 4: 0 };
+    gameState.junctions.forEach(j => {
+        if (counts[j.count] !== undefined) counts[j.count]++;
+    });
 
-    const juncTotal = (2*J2) + (5*J3) + (9*J4);
+    const juncTotal = (2 * counts[2]) + (5 * counts[3]) + (9 * counts[4]);
+    gameState.finalScore = railwayScoreValue + roundScoresTotal + juncTotal;
 
+    const summaryRows = [
+        { title: 'Railway Score', value: railwayScoreValue },
+        { title: 'Junctions Score', value: juncTotal },
+        { title: 'Total', value: gameState.finalScore },
+        { title: 'Time', value: formatTime(gameState.time) }
+    ];
 
-    finalScore = railwayScore + roundScores + juncTotal;
+    summaryRows.forEach(row => {
+        elements.liveScoreTable.appendChild(createTableRow([
+            createTableCell(row.title, { isBold: true, className: 'tableround' }),
+            createTableCell(row.value, { isBold: true, className: 'tablescore' })
+        ]));
+    });
 
-    let railRow = document.createElement('tr');
-    let railTitle = document.createElement('td');
-    let railScore = document.createElement('td');
-    railScore.innerText = railwayScore;
-    railScore.classList.add('tablescore');
-    railScore.style.fontWeight = 'bold';
-
-    railTitle.innerText = `Railway Score`;
-    railTitle.style.fontWeight = 'bold';
-    railTitle.classList.add('tableround');
-
-    railRow.appendChild(railTitle);
-    railRow.appendChild(railScore);
-    liveScoreTable.appendChild(railRow);
-
-    let juncRow = document.createElement('tr');
-    let juncTitle = document.createElement('td');
-    let juncScore = document.createElement('td');
-    juncScore.innerText = juncTotal;
-    juncScore.classList.add('tablescore');
-    juncScore.style.fontWeight = 'bold';
-
-    juncTitle.innerText = `Junctions Score`;
-    juncTitle.style.fontWeight = 'bold';
-    juncTitle.classList.add('tableround');
-
-    juncRow.appendChild(juncTitle);
-    juncRow.appendChild(juncScore);
-    liveScoreTable.appendChild(juncRow);
-
-    let totRow = document.createElement('tr');
-    let totTitle = document.createElement('td');
-    let totScore = document.createElement('td');
-    totScore.innerText = finalScore;
-    totScore.classList.add('tablescore');
-    totScore.style.fontWeight = 'bold';
-
-    totTitle.innerText = `Total`;
-    totTitle.style.fontWeight = 'bold';
-    totTitle.classList.add('tableround');
-
-    totRow.appendChild(totTitle);
-    totRow.appendChild(totScore);
-    liveScoreTable.appendChild(totRow);
-
-    let timeRow = document.createElement('tr');
-    let timeTitle = document.createElement('td');
-    let timeScore = document.createElement('td');
-    timeScore.innerText = `${String(Math.floor(time / 60)).padStart(2, '0')}:${String(time % 60).padStart(2, '0')}`;
-    timeScore.classList.add('tablescore');
-    timeScore.style.fontWeight = 'bold';
-
-    timeTitle.innerText = `Time`;
-    timeTitle.style.fontWeight = 'bold';
-    timeTitle.classList.add('tableround');
-
-    timeRow.appendChild(timeTitle);
-    timeRow.appendChild(timeScore);
-    liveScoreTable.appendChild(timeRow);
-
-    
     storeData();
-
-
-    return finalScore;
+    return gameState.finalScore;
 }
 
-//adds all cells between 2 connected stations to crossedcells array
-function updateCrossedCells(station1, station2) {
-    const x1 = station1.x;
-    const y1 = station1.y;
-    const x2 = station2.x;
-    const y2 = station2.y;
-    const dx = Math.sign(x2 - x1);
-    const dy = Math.sign(y2 - y1);
+function updateCrossedCells(s1, s2) {
+    const dx = Math.sign(s2.x - s1.x);
+    const dy = Math.sign(s2.y - s1.y);
 
-    let x = x1;
-    let y = y1;
-    while (x !== x2 || y !== y2) {
+    let x = s1.x;
+    let y = s1.y;
+    while (x !== s2.x || y !== s2.y) {
         const cellId = `cell-${x}-${y}`;
-        if (!crossedCells.includes(cellId)) {
-            crossedCells.push(cellId);
+        if (!gameState.crossedCells.includes(cellId)) {
+            gameState.crossedCells.push(cellId);
         }
         x += dx;
         y += dy;
     }
 }
 
-//Stores data in local storage.
 function storeData() {
-    if (nameField.value) {
-        let alreadyExisting = localStorage.getItem(`gcentral:SOB:${nameField.value}`);
+    const name = elements.nameField.value;
+    if (!name) return;
 
-        if (alreadyExisting){
-            let prevData = JSON.parse(alreadyExisting);
-            if(prevData.highscore > finalScore){
-                return;
-            }
-        }
+    const key = `gcentral:SOB:${name}`;
+    const existing = localStorage.getItem(key);
 
-        let finalData = {name: playerName.innerText, highscore: finalScore, time: time};
-        localStorage.setItem(`gcentral:SOB:${playerName.innerText}`, JSON.stringify(finalData));
-        console.log('stored in local storage');
-        console.log(localStorage);
-    }
+    if (existing && JSON.parse(existing).highscore > gameState.finalScore) return;
+
+    localStorage.setItem(key, JSON.stringify({
+        name: elements.playerName.innerText,
+        highscore: gameState.finalScore,
+        time: gameState.time
+    }));
 }
 
 

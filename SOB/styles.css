@@ -59,6 +59,7 @@ h1, h2, h3, h4, h5, h6, p, td, span, label, button, input, li {
 
 #namefield {
     padding: 10px;
+    color: black;
     font-size: 30px;
     text-align: center;
     width: 500px;
